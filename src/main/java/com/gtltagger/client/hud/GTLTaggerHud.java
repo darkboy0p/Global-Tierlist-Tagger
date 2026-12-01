@@ -7,6 +7,8 @@ import com.gtltagger.data.TierDatabase;
 import com.gtltagger.data.TierEntry;
 import com.gtltagger.detect.KitDetector;
 import com.gtltagger.tag.TierColors;
+import com.gtltagger.data.Roster;
+import com.gtltagger.tag.TierResolver;
 import com.gtltagger.tag.TierText;
 
 import java.util.ArrayList;
@@ -29,7 +31,7 @@ import java.util.List;
  */
 public final class GTLTaggerHud {
 
-    private static final int BG_COLOR = 0x50000000; // ~31% black - deliberately translucent, not a solid panel
+    private static final int BG_COLOR = 0x90101018; // ~31% black - deliberately translucent, not a solid panel
     private static final int PADDING = 4;
     private static final int LINE_HEIGHT = 20;
     private static final int ICON_SIZE = 20; // bumped up from 14 - was rendering as a barely-visible speck
@@ -73,10 +75,43 @@ public final class GTLTaggerHud {
         if (kit == null) {
             kit = config.gamemode1;
         }
-        TierEntry entry = TierDatabase.get(ign, kit);
+        String dbName = TierDatabase.findName(ign, null, false);
+        java.util.Map<String, TierEntry> tested = dbName != null ? TierDatabase.getAll(dbName) : java.util.Map.of();
+        TierEntry entry = tested.get(kit);
 
-        lines.add(new HudLine("Kit: " + kit, kit));
-        lines.add(tierLine("Tier: ", entry != null ? entry.tier : null));
+        lines.add(new HudLine(kit, kit));
+        if (entry != null && TierText.isRanked(entry.tier)) {
+            String text = "Tier  " + TierText.shortForm(entry.tier);
+            if (config.hudDetailed && entry.peak != null && TierText.isRanked(entry.peak)) {
+                text += "  (peak " + TierText.shortForm(entry.peak) + ")";
+            }
+            lines.add(new HudLine(text, null, TierColors.rgbForTierNumber(TierText.tierNumber(entry.tier))));
+        } else {
+            lines.add(new HudLine("Tier  " + TierText.UNRANKED, null, TierColors.rgbForTierNumber(-1)));
+        }
+
+        if (config.hudDetailed) {
+            // Up to three more of your best kits, best tier first.
+            int shown = 0;
+            for (TierResolver.Resolution r : TierResolver.sortedRanked(tested)) {
+                if (r.gamemode().equals(kit)) {
+                    continue;
+                }
+                String code = r.entry().tier;
+                lines.add(new HudLine(r.gamemode() + "  " + TierText.shortForm(code), r.gamemode(),
+                        TierColors.rgbForTierNumber(TierText.tierNumber(code))));
+                if (++shown >= 3) {
+                    break;
+                }
+            }
+        }
+
+        if (config.showBoosterBadge && Roster.isBooster(ign)) {
+            lines.add(new HudLine("Booster", "Booster", 0xFF73E6));
+        }
+        if (config.showTesterBadge && Roster.isTester(ign)) {
+            lines.add(new HudLine("Tester", "Tester", 0x5CA8FF));
+        }
         return lines;
     }
 
@@ -101,14 +136,28 @@ public final class GTLTaggerHud {
             maxWidth = Math.max(maxWidth, lineWidth);
         }
 
-        int boxWidth = maxWidth + PADDING * 2;
+        int boxWidth = maxWidth + PADDING * 2 + 5; // +5: room for the accent bar
         int boxHeight = lines.size() * LINE_HEIGHT + PADDING * 2;
         drawContext.fill(x, y, x + boxWidth, y + boxHeight, BG_COLOR);
+
+        // Accent bar in the tier color + a faint 1px frame.
+        Integer accentRgb = null;
+        for (HudLine l : lines) {
+            if (l.color() != null) {
+                accentRgb = l.color();
+                break;
+            }
+        }
+        int accentArgb = 0xFF000000 | (accentRgb != null ? (accentRgb & 0xFFFFFF) : 0x7A7A8C);
+        drawContext.fill(x, y, x + 2, y + boxHeight, accentArgb);
+        drawContext.fill(x + 2, y, x + boxWidth, y + 1, 0x30FFFFFF);
+        drawContext.fill(x + 2, y + boxHeight - 1, x + boxWidth, y + boxHeight, 0x30FFFFFF);
+        drawContext.fill(x + boxWidth - 1, y + 1, x + boxWidth, y + boxHeight - 1, 0x30FFFFFF);
 
         for (int i = 0; i < lines.size(); i++) {
             HudLine line = lines.get(i);
             int rowY = y + PADDING + i * LINE_HEIGHT;
-            int textX = x + PADDING;
+            int textX = x + PADDING + 5;
 
             if (hasIcon(line)) {
                 int iconY = rowY + (LINE_HEIGHT - ICON_SIZE) / 2;

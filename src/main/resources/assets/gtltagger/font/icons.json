@@ -5,63 +5,99 @@
       "file": "gtltagger:icon/neth_pot.png",
       "height": 12,
       "ascent": 10,
-      "chars": ["\uE000"]
+      "chars": [
+        "\ue000"
+      ]
     },
     {
       "type": "bitmap",
       "file": "gtltagger:icon/pot.png",
       "height": 12,
       "ascent": 10,
-      "chars": ["\uE001"]
+      "chars": [
+        "\ue001"
+      ]
     },
     {
       "type": "bitmap",
       "file": "gtltagger:icon/crystal.png",
       "height": 12,
       "ascent": 10,
-      "chars": ["\uE002"]
+      "chars": [
+        "\ue002"
+      ]
     },
     {
       "type": "bitmap",
       "file": "gtltagger:icon/sword.png",
       "height": 12,
       "ascent": 10,
-      "chars": ["\uE003"]
+      "chars": [
+        "\ue003"
+      ]
     },
     {
       "type": "bitmap",
       "file": "gtltagger:icon/uhc.png",
       "height": 12,
       "ascent": 10,
-      "chars": ["\uE004"]
+      "chars": [
+        "\ue004"
+      ]
     },
     {
       "type": "bitmap",
       "file": "gtltagger:icon/axe.png",
       "height": 12,
       "ascent": 10,
-      "chars": ["\uE005"]
+      "chars": [
+        "\ue005"
+      ]
     },
     {
       "type": "bitmap",
       "file": "gtltagger:icon/smp.png",
       "height": 12,
       "ascent": 10,
-      "chars": ["\uE006"]
+      "chars": [
+        "\ue006"
+      ]
     },
     {
       "type": "bitmap",
       "file": "gtltagger:icon/mace.png",
       "height": 12,
       "ascent": 10,
-      "chars": ["\uE007"]
+      "chars": [
+        "\ue007"
+      ]
     },
     {
       "type": "bitmap",
       "file": "gtltagger:icon/overall.png",
       "height": 12,
       "ascent": 10,
-      "chars": ["\uE008"]
+      "chars": [
+        "\ue008"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "gtltagger:icon/booster.png",
+      "height": 12,
+      "ascent": 10,
+      "chars": [
+        "\ue009"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "gtltagger:icon/tester.png",
+      "height": 12,
+      "ascent": 10,
+      "chars": [
+        "\ue00a"
+      ]
     }
   ]
 }

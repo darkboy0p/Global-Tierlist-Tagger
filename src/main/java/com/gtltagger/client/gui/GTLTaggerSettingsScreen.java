@@ -22,8 +22,8 @@ import java.util.List;
  */
 public class GTLTaggerSettingsScreen extends Screen {
 
-    private static final int ROW_HEIGHT = 24;
-    private static final int WIDGET_WIDTH = 200;
+    private static final int ROW_HEIGHT = 22;
+    private static final int WIDGET_WIDTH = 310;
     private static final int HALF_WIDTH = WIDGET_WIDTH / 2 - 4;
 
     private final Screen parent;
@@ -69,39 +69,44 @@ public class GTLTaggerSettingsScreen extends Screen {
         this.addDrawableChild(CyclingButtonWidget.<TierNameFormat>builder(format -> Text.literal(format.label))
                 .values(TierNameFormat.values())
                 .initially(config.tierNameFormat)
-                .build(centerX - WIDGET_WIDTH / 2, y, WIDGET_WIDTH, 20,
-                        Text.literal("Tier Text Format (Tag only)"),
+                .build(centerX - WIDGET_WIDTH / 2, y, HALF_WIDTH, 20,
+                        Text.literal("Tier Text (Tag)"),
                         (button, value) -> {
                             config.tierNameFormat = value;
                             config.save();
                         }));
+        addCycler(centerX + 4, y, HALF_WIDTH, "Badges", java.util.List.of(DisplaySurface.values()), config.badgeSurface,
+                s -> s.label, value -> { config.badgeSurface = value; config.save(); });
         y += ROW_HEIGHT + 6;
 
-        // --- Automatic Detection ---
-        this.addDrawableChild(CheckboxWidget.builder(Text.literal("Automatic Kit Detection"), this.textRenderer)
-                .pos(centerX - WIDGET_WIDTH / 2, y)
-                .checked(config.automaticDetectionEnabled)
-                .callback((cb, checked) -> {
-                    config.automaticDetectionEnabled = checked;
-                    config.save();
-                })
-                .build());
-        y += ROW_HEIGHT + 6;
-
-        // --- HUD ---
-        this.addDrawableChild(CheckboxWidget.builder(Text.literal("Enable HUD"), this.textRenderer)
-                .pos(centerX - WIDGET_WIDTH / 2, y)
-                .checked(config.hudEnabled)
-                .callback((cb, checked) -> {
-                    config.hudEnabled = checked;
-                    config.save();
-                })
-                .build());
+        int colL = centerX - WIDGET_WIDTH / 2;
+        int colR = centerX + 4;
+        addToggle(colL, y, HALF_WIDTH, "Auto Kit Detect", config.automaticDetectionEnabled,
+                on -> { config.automaticDetectionEnabled = on; config.save(); });
+        addToggle(colR, y, HALF_WIDTH, "HUD Overlay", config.hudEnabled,
+                on -> { config.hudEnabled = on; config.save(); });
+        y += ROW_HEIGHT;
+        addToggle(colL, y, HALF_WIDTH, "Show Unranked", config.showUnranked,
+                on -> { config.showUnranked = on; config.save(); });
+        addToggle(colR, y, HALF_WIDTH, "Best-Tier Fallback", config.smartFallback,
+                on -> { config.smartFallback = on; config.save(); });
+        y += ROW_HEIGHT;
+        addToggle(colL, y, HALF_WIDTH, "Match TAB Names", config.matchDisplayNames,
+                on -> { config.matchDisplayNames = on; config.save(); });
+        addToggle(colR, y, HALF_WIDTH, "HUD Details", config.hudDetailed,
+                on -> { config.hudDetailed = on; config.save(); });
+        y += ROW_HEIGHT;
+        addToggle(colL, y, HALF_WIDTH, "Booster Badge", config.showBoosterBadge,
+                on -> { config.showBoosterBadge = on; config.save(); });
+        addToggle(colR, y, HALF_WIDTH, "Tester Badge", config.showTesterBadge,
+                on -> { config.showTesterBadge = on; config.save(); });
         y += ROW_HEIGHT;
 
+        addToggle(colL, y, HALF_WIDTH, "Custom Font", config.customFont,
+                on -> { config.customFont = on; config.save(); });
         this.addDrawableChild(ButtonWidget.builder(Text.literal("Edit HUD Position"), button ->
                         this.client.setScreen(new HudPositionScreen(this, config)))
-                .dimensions(centerX - WIDGET_WIDTH / 2, y, WIDGET_WIDTH, 20)
+                .dimensions(colR, y, HALF_WIDTH, 20)
                 .build());
         y += ROW_HEIGHT + 6;
 
@@ -112,8 +117,7 @@ public class GTLTaggerSettingsScreen extends Screen {
         y += ROW_HEIGHT;
         addKeyBindRow(centerX, y, "Search Player (Peek)", findKeyBinding("key.gtltagger.open_player_search"));
         y += ROW_HEIGHT;
-        addKeyBindRow(centerX, y, "Copy My TierTag", findKeyBinding("key.gtltagger.copy_tag"));
-        y += ROW_HEIGHT + 10;
+        y += 10;
 
         // --- Done ---
         this.addDrawableChild(ButtonWidget.builder(Text.literal("Done"), button -> {
@@ -141,6 +145,34 @@ public class GTLTaggerSettingsScreen extends Screen {
                         (button, value) -> onSurface.accept(value)));
 
         return y + ROW_HEIGHT;
+    }
+
+    private <T> void addCycler(int x, int y, int width, String label, java.util.List<T> values, T current,
+                               java.util.function.Function<T, String> name, java.util.function.Consumer<T> onChange) {
+        int[] index = { Math.max(0, values.indexOf(current)) };
+        this.addDrawableChild(ButtonWidget.builder(
+                        Text.literal(label + ": " + name.apply(values.get(index[0]))),
+                        button -> {
+                            index[0] = (index[0] + 1) % values.size();
+                            T value = values.get(index[0]);
+                            button.setMessage(Text.literal(label + ": " + name.apply(value)));
+                            onChange.accept(value);
+                        })
+                .dimensions(x, y, width, 20).build());
+    }
+
+    /** A button that shows "label: ON/OFF" and flips on each click. */
+    private void addToggle(int x, int y, int width, String label, boolean initial,
+                           java.util.function.Consumer<Boolean> onChange) {
+        boolean[] state = { initial };
+        this.addDrawableChild(ButtonWidget.builder(
+                        Text.literal(label + ": " + (initial ? "ON" : "OFF")),
+                        button -> {
+                            state[0] = !state[0];
+                            button.setMessage(Text.literal(label + ": " + (state[0] ? "ON" : "OFF")));
+                            onChange.accept(state[0]);
+                        })
+                .dimensions(x, y, width, 20).build());
     }
 
     private void addKeyBindRow(int centerX, int y, String label, KeyBinding binding) {

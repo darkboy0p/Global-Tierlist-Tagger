@@ -12,6 +12,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import com.gtltagger.client.IconGlyphs;
 import com.gtltagger.config.GTLTaggerConfig;
+import com.gtltagger.data.Roster;
 import com.gtltagger.tag.TierColors;
 import com.gtltagger.tag.TierResolver;
 import com.gtltagger.tag.TierText;
@@ -59,7 +60,8 @@ public abstract class PlayerEntityMixin {
         GTLTaggerConfig config = GTLTaggerConfig.get();
         boolean leftInTag = config.leftSurface.tag;
         boolean rightInTag = config.rightSurface.tag;
-        if (!leftInTag && !rightInTag) {
+        boolean badgesInTag = config.badgeSurface.tag;
+        if (!leftInTag && !rightInTag && !badgesInTag) {
             return;
         }
 
@@ -69,9 +71,10 @@ public abstract class PlayerEntityMixin {
         }
         String ign = profile.getName();
 
-        MutableText leftIcon = leftInTag ? buildIconText(TierResolver.resolveLeft(ign, config), config) : null;
-        MutableText rightIcon = rightInTag ? buildIconText(TierResolver.resolveRight(ign, config), config) : null;
-        if (leftIcon == null && rightIcon == null) {
+        MutableText leftIcon = leftInTag ? buildIconText(TierResolver.resolveLeft(ign, cir.getReturnValue().getString(), config), config) : null;
+        MutableText rightIcon = rightInTag ? buildIconText(TierResolver.resolveRight(ign, cir.getReturnValue().getString(), config), config) : null;
+        MutableText badges = badgesInTag ? buildBadges(ign, config) : null;
+        if (leftIcon == null && rightIcon == null && badges == null) {
             return; // never tested in either slot - spec: do not invent a tier
         }
 
@@ -80,6 +83,9 @@ public abstract class PlayerEntityMixin {
             result.append(leftIcon).append(Text.literal(" "));
         }
         result.append(cir.getReturnValue());
+        if (badges != null) {
+            result.append(Text.literal(" ")).append(badges);
+        }
         if (rightIcon != null) {
             result.append(Text.literal(" ")).append(rightIcon);
         }
@@ -100,7 +106,43 @@ public abstract class PlayerEntityMixin {
                     .setStyle(Style.EMPTY.withFont(IconGlyphs.FONT).withColor(TextColor.fromRgb(0xFFFFFF))));
             result.append(Text.literal(" "));
         }
-        result.append(Text.literal(TierText.render(tier, config.tierNameFormat)).setStyle(Style.EMPTY.withColor(TierColors.forCode(tier))));
+        result.append(Text.literal(TierText.render(tier, config.tierNameFormat)).setStyle(tierStyle(tier)));
         return result;
+    }
+
+    /** Booster gem / tester shield icons shown after the name (own toggles + surface in settings), or null if neither applies. */
+    private static MutableText buildBadges(String ign, GTLTaggerConfig config) {
+        boolean booster = config.showBoosterBadge && Roster.isBooster(ign);
+        boolean tester = config.showTesterBadge && Roster.isTester(ign);
+        if (!booster && !tester) {
+            return null;
+        }
+        MutableText out = Text.empty();
+        if (booster) {
+            out.append(badgeGlyph("Booster"));
+        }
+        if (tester) {
+            if (booster) {
+                out.append(Text.literal(" "));
+            }
+            out.append(badgeGlyph("Tester"));
+        }
+        return out;
+    }
+
+    private static MutableText badgeGlyph(String key) {
+        Character glyph = IconGlyphs.get(key);
+        if (glyph == null) {
+            return Text.empty();
+        }
+        // White so the glyph keeps the PNG's real colors.
+        return Text.literal(String.valueOf(glyph.charValue()))
+                .setStyle(Style.EMPTY.withFont(IconGlyphs.FONT).withColor(TextColor.fromRgb(0xFFFFFF)));
+    }
+
+    /** Tier text style: tier color, in the bundled Outfit Bold font unless turned off in settings. */
+    private static Style tierStyle(String tier) {
+        Style style = Style.EMPTY.withColor(TierColors.forCode(tier));
+        return GTLTaggerConfig.get().customFont ? style.withFont(IconGlyphs.FONT_TEXT) : style;
     }
 }
