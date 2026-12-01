@@ -49,7 +49,7 @@ public final class KitDetector {
     }
 
     /** Returns a detected gamemode name from {@link Gamemodes#all()}, or null if unknown/unavailable. */
-    public static String detect() {
+    private static String detectNow() {
         Minecraft client = Minecraft.getInstance();
         if (client.player == null || client.level == null) {
             return null;
@@ -61,6 +61,36 @@ public final class KitDetector {
         }
 
         return detectFromTabHeaderFooter(client);
+    }
+
+    private static final long CACHE_MS = 250;
+    private static final long STICKY_MS = 10_000;
+    private static volatile String cached;
+    private static volatile long cachedAt;
+    private static volatile String lastSeen;
+    private static volatile long lastSeenAt;
+
+    /**
+     * The detected kit, or null. Called for every player on every frame
+     * (TAB, nametags), so the real scan runs at most every 250 ms. If the
+     * scoreboard momentarily shows nothing, the last detection is kept for
+     * 10 s so tags do not flicker between kits.
+     */
+    public static String detect() {
+        long now = System.currentTimeMillis();
+        if (now - cachedAt < CACHE_MS) {
+            return cached;
+        }
+        String found = detectNow();
+        if (found != null) {
+            lastSeen = found;
+            lastSeenAt = now;
+        } else if (lastSeen != null && now - lastSeenAt < STICKY_MS) {
+            found = lastSeen;
+        }
+        cached = found;
+        cachedAt = now;
+        return found;
     }
 
     private static String detectFromSidebar(Minecraft client) {
@@ -91,11 +121,6 @@ public final class KitDetector {
         if (component == null) return null;
         String plain = component.getString();
         if (plain.isBlank()) return null;
-        for (String gamemode : Gamemodes.all()) {
-            if (patternFor(gamemode).matcher(plain).find()) {
-                return gamemode;
-            }
-        }
-        return null;
+        return Gamemodes.detectIn(plain);
     }
 }

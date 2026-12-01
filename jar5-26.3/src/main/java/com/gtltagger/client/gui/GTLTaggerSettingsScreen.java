@@ -25,8 +25,8 @@ import java.util.function.Function;
  */
 public class GTLTaggerSettingsScreen extends Screen {
 
-    private static final int ROW_HEIGHT = 24;
-    private static final int WIDGET_WIDTH = 200;
+    private static final int ROW_HEIGHT = 22;
+    private static final int WIDGET_WIDTH = 310;
     private static final int HALF_WIDTH = WIDGET_WIDTH / 2 - 4;
 
     private final Screen parent;
@@ -53,23 +53,42 @@ public class GTLTaggerSettingsScreen extends Screen {
                 surface -> { config.rightSurface = surface; config.save(); });
         y += 6;
 
-        addCycler(centerX - WIDGET_WIDTH / 2, y, WIDGET_WIDTH, "Tier Text Format (Tag only)",
+        addCycler(centerX - WIDGET_WIDTH / 2, y, HALF_WIDTH, "Tier Text (Tag)",
                 List.of(TierNameFormat.values()), config.tierNameFormat, f -> f.label,
                 value -> { config.tierNameFormat = value; config.save(); });
+        addCycler(centerX + 4, y, HALF_WIDTH, "Badges",
+                List.of(DisplaySurface.values()), config.badgeSurface, d -> d.label,
+                value -> { config.badgeSurface = value; config.save(); });
         y += ROW_HEIGHT + 6;
 
-        addToggle(centerX - WIDGET_WIDTH / 2, y, WIDGET_WIDTH, "Automatic Kit Detection",
-                config.automaticDetectionEnabled,
+                int colL = centerX - WIDGET_WIDTH / 2;
+        int colR = centerX + 4;
+        addToggle(colL, y, HALF_WIDTH, "Auto Kit Detect", config.automaticDetectionEnabled,
                 on -> { config.automaticDetectionEnabled = on; config.save(); });
-        y += ROW_HEIGHT;
-
-        addToggle(centerX - WIDGET_WIDTH / 2, y, WIDGET_WIDTH, "Enable HUD", config.hudEnabled,
+        addToggle(colR, y, HALF_WIDTH, "HUD Overlay", config.hudEnabled,
                 on -> { config.hudEnabled = on; config.save(); });
         y += ROW_HEIGHT;
+        addToggle(colL, y, HALF_WIDTH, "Show Unranked", config.showUnranked,
+                on -> { config.showUnranked = on; config.save(); });
+        addToggle(colR, y, HALF_WIDTH, "Best-Tier Fallback", config.smartFallback,
+                on -> { config.smartFallback = on; config.save(); });
+        y += ROW_HEIGHT;
+        addToggle(colL, y, HALF_WIDTH, "Match TAB Names", config.matchDisplayNames,
+                on -> { config.matchDisplayNames = on; config.save(); });
+        addToggle(colR, y, HALF_WIDTH, "HUD Details", config.hudDetailed,
+                on -> { config.hudDetailed = on; config.save(); });
+        y += ROW_HEIGHT;
+        addToggle(colL, y, HALF_WIDTH, "Booster Badge", config.showBoosterBadge,
+                on -> { config.showBoosterBadge = on; config.save(); });
+        addToggle(colR, y, HALF_WIDTH, "Tester Badge", config.showTesterBadge,
+                on -> { config.showTesterBadge = on; config.save(); });
+        y += ROW_HEIGHT;
 
+        addToggle(colL, y, HALF_WIDTH, "Custom Font", config.customFont,
+                on -> { config.customFont = on; config.save(); });
         this.addRenderableWidget(Button.builder(Component.literal("Edit HUD Position"), button ->
                         Mc.openScreen(this.minecraft, new HudPositionScreen(this, config)))
-                .bounds(centerX - WIDGET_WIDTH / 2, y, WIDGET_WIDTH, 20).build());
+                .bounds(colR, y, HALF_WIDTH, 20).build());
         y += ROW_HEIGHT + 6;
 
         addKeyBindRow(centerX, y, "Cycle Left Gamemode", "key.gtltagger.cycle_left_gamemode");
@@ -78,8 +97,7 @@ public class GTLTaggerSettingsScreen extends Screen {
         y += ROW_HEIGHT;
         addKeyBindRow(centerX, y, "Search Player (Peek)", "key.gtltagger.open_player_search");
         y += ROW_HEIGHT;
-        addKeyBindRow(centerX, y, "Copy My TierTag", "key.gtltagger.copy_tag");
-        y += ROW_HEIGHT + 10;
+        y += 10;
 
         this.addRenderableWidget(Button.builder(Component.literal("Done"), button -> {
             config.save();

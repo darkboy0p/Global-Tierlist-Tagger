@@ -3,7 +3,10 @@ package com.gtltagger.data;
 import com.gtltagger.GTLTaggerMod;
 
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ThreadFactory;
@@ -30,7 +33,11 @@ public class TierDatabase {
     private static final ScheduledExecutorService EXECUTOR =
             Executors.newSingleThreadScheduledExecutor(daemonThreadFactory());
 
+    private static final Pattern NAME_TOKEN = Pattern.compile("[A-Za-z0-9_]{3,16}");
+
     private static volatile Map<String, Map<String, TierEntry>> data = new HashMap<>();
+    private static volatile long lastRefreshMillis = 0L;
+    private static volatile boolean lastRefreshOk = true;
     private static final AtomicBoolean scheduled = new AtomicBoolean(false);
 
     private TierDatabase() {
@@ -44,6 +51,8 @@ public class TierDatabase {
      */
     public static void load() {
         if (scheduled.compareAndSet(false, true)) {
+            // Show tags immediately from the last good download while the live refresh runs.
+            EXECUTOR.execute(TierDatabase::loadCacheOnce);
             EXECUTOR.scheduleWithFixedDelay(
                     TierDatabase::refreshOnce, 0, REFRESH_INTERVAL_MINUTES, TimeUnit.MINUTES);
         } else {
@@ -61,16 +70,36 @@ public class TierDatabase {
         EXECUTOR.execute(() -> onDone.accept(refreshOnce()));
     }
 
+    private static void loadCacheOnce() {
+        Roster.loadCache();
+        if (!data.isEmpty()) {
+            return;
+        }
+        Map<String, Map<String, TierEntry>> cached = GlobalTierlistApi.loadCache();
+        if (cached != null && !cached.isEmpty() && data.isEmpty()) {
+            data = cached;
+            GTLTaggerMod.LOGGER.info("GTLTagger: loaded {} player(s) from the local cache", cached.size());
+        }
+    }
+
     private static boolean refreshOnce() {
         try {
             Map<String, Map<String, TierEntry>> fetched = GlobalTierlistApi.fetchAll();
             data = fetched;
+            lastRefreshMillis = System.currentTimeMillis();
+            lastRefreshOk = true;
+            Roster.refreshIfDue();
             GTLTaggerMod.LOGGER.info("GTLTagger: refreshed tier data for {} player(s) from GlobalTierlist API",
                     fetched.size());
             return true;
         } catch (Exception e) {
             GTLTaggerMod.LOGGER.warn("GTLTagger: failed to refresh tier data from GlobalTierlist API, "
                     + "keeping previous data", e);
+            lastRefreshOk = false;
+            if (data.isEmpty()) {
+                // Nothing to show yet: do not wait for the next scheduled run, try again shortly.
+                EXECUTOR.schedule(TierDatabase::refreshOnce, 20, TimeUnit.SECONDS);
+            }
             return false;
         }
     }
@@ -129,6 +158,69 @@ public class TierDatabase {
             out.add(name);
         }
         return out;
+    }
+
+    /**
+     * Finds the database name for a player. Tries, in order: the profile name as given, the same name without
+     * Bedrock/nick prefixes (".Steve" from Geyser, "*Steve", "~Steve"), then - if {@code useDisplay} - the words of
+     * the text the server shows for the player (TAB entry such as "[VIP] Steve"), last match first since the real
+     * name usually comes after the rank. Returns null if the player is not on the Global Tierlist.
+     */
+    public static String findName(String ign, String displayText, boolean useDisplay) {
+        Map<String, Map<String, TierEntry>> snapshot = data;
+        if (snapshot.isEmpty()) {
+            return null;
+        }
+        if (ign != null && !ign.isEmpty()) {
+            if (snapshot.containsKey(ign)) {
+                return ign;
+            }
+            String stripped = stripName(ign);
+            if (!stripped.isEmpty() && snapshot.containsKey(stripped)) {
+                return stripped;
+            }
+        }
+        if (useDisplay && displayText != null && displayText.length() >= 3) {
+            String found = null;
+            Matcher m = NAME_TOKEN.matcher(displayText);
+            while (m.find()) {
+                if (snapshot.containsKey(m.group())) {
+                    found = m.group();
+                }
+            }
+            return found;
+        }
+        return null;
+    }
+
+    static String stripName(String name) {
+        String s = name.replaceAll("(?i)\u00a7[0-9a-fk-or]", "").trim();
+        int i = 0;
+        while (i < s.length() && (s.charAt(i) == '.' || s.charAt(i) == '*' || s.charAt(i) == '+' || s.charAt(i) == '~')) {
+            i++;
+        }
+        return s.substring(i);
+    }
+
+    /** When tier data was last downloaded successfully (epoch millis), or 0 if only the cache/nothing has loaded. */
+    public static long lastRefreshMillis() {
+        return lastRefreshMillis;
+    }
+
+    /** False if the most recent refresh attempt failed (data shown is then the previous snapshot or the cache). */
+    public static boolean lastRefreshOk() {
+        return lastRefreshOk;
+    }
+
+    /** One-line human summary for "/gtltagger status": player count, data age, whether the last refresh worked. */
+    public static String statusLine() {
+        int n = data.size();
+        if (n == 0) {
+            return lastRefreshOk ? "Tier data: still loading..." : "Tier data: NOT loaded (API unreachable, no saved copy)";
+        }
+        String age = lastRefreshMillis == 0L ? "from saved copy"
+                : "updated " + Math.max(0, (System.currentTimeMillis() - lastRefreshMillis) / 1000) + "s ago";
+        return "Tier data: " + n + " players, " + age + (lastRefreshOk ? "" : " (last refresh failed, using older data)");
     }
 
     /** True once at least one successful refresh has populated the database. */

@@ -18,6 +18,9 @@ public final class IconGlyphs {
     /** The custom font (assets/gtltagger/font/icons.json) these glyphs are registered under. */
     public static final Identifier FONT = Identifier.fromNamespaceAndPath(GTLTaggerMod.MOD_ID, "icons");
 
+    /** The tier-text font (assets/gtltagger/font/text.json): bundled Outfit Bold, falling back to the default font. */
+    public static final Identifier FONT_TEXT = Identifier.fromNamespaceAndPath(GTLTaggerMod.MOD_ID, "text");
+
     /** Same glyphs rendered 20px tall (assets/gtltagger/font/icons_large.json) - used by the HUD. */
     public static final Identifier FONT_LARGE = Identifier.fromNamespaceAndPath(GTLTaggerMod.MOD_ID, "icons_large");
 
@@ -28,7 +31,9 @@ public final class IconGlyphs {
         for (String kit : Gamemodes.CORE) {
             GLYPHS.put(kit, c++);
         }
-        GLYPHS.put("Overall", c);
+        GLYPHS.put("Overall", c++);
+        GLYPHS.put("Booster", c++);
+        GLYPHS.put("Tester", c);
     }
 
     private IconGlyphs() {

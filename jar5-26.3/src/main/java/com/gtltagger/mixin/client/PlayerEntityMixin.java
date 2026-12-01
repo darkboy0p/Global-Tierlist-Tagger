@@ -13,6 +13,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import com.gtltagger.client.IconGlyphs;
 import com.gtltagger.config.GTLTaggerConfig;
+import com.gtltagger.data.Roster;
 import com.gtltagger.tag.TierColors;
 import com.gtltagger.tag.TierResolver;
 import com.gtltagger.tag.TierText;
@@ -37,7 +38,8 @@ public abstract class PlayerEntityMixin {
         GTLTaggerConfig config = GTLTaggerConfig.get();
         boolean leftInTag = config.leftSurface.tag;
         boolean rightInTag = config.rightSurface.tag;
-        if (!leftInTag && !rightInTag) {
+        boolean badgesInTag = config.badgeSurface.tag;
+        if (!leftInTag && !rightInTag && !badgesInTag) {
             return;
         }
 
@@ -46,9 +48,10 @@ public abstract class PlayerEntityMixin {
             return;
         }
 
-        MutableComponent leftIcon = leftInTag ? buildIconText(TierResolver.resolveLeft(ign, config), config) : null;
-        MutableComponent rightIcon = rightInTag ? buildIconText(TierResolver.resolveRight(ign, config), config) : null;
-        if (leftIcon == null && rightIcon == null) {
+        MutableComponent leftIcon = leftInTag ? buildIconText(TierResolver.resolveLeft(ign, cir.getReturnValue().getString(), config), config) : null;
+        MutableComponent rightIcon = rightInTag ? buildIconText(TierResolver.resolveRight(ign, cir.getReturnValue().getString(), config), config) : null;
+        MutableComponent badges = badgesInTag ? buildBadges(ign, config) : null;
+        if (leftIcon == null && rightIcon == null && badges == null) {
             return;
         }
 
@@ -57,6 +60,9 @@ public abstract class PlayerEntityMixin {
             result.append(leftIcon).append(Component.literal(" "));
         }
         result.append(cir.getReturnValue());
+        if (badges != null) {
+            result.append(Component.literal(" ")).append(badges);
+        }
         if (rightIcon != null) {
             result.append(Component.literal(" ")).append(rightIcon);
         }
@@ -78,7 +84,43 @@ public abstract class PlayerEntityMixin {
             result.append(Component.literal(" "));
         }
         result.append(Component.literal(TierText.render(tier, config.tierNameFormat))
-                .setStyle(Style.EMPTY.withColor(TierColors.forCode(tier))));
+                .setStyle(tierStyle(tier)));
         return result;
+    }
+
+    /** Booster gem / tester shield icons shown after the name (own toggles + surface in settings), or null if neither applies. */
+    private static MutableComponent buildBadges(String ign, GTLTaggerConfig config) {
+        boolean booster = config.showBoosterBadge && Roster.isBooster(ign);
+        boolean tester = config.showTesterBadge && Roster.isTester(ign);
+        if (!booster && !tester) {
+            return null;
+        }
+        MutableComponent out = Component.empty();
+        if (booster) {
+            out.append(badgeGlyph("Booster"));
+        }
+        if (tester) {
+            if (booster) {
+                out.append(Component.literal(" "));
+            }
+            out.append(badgeGlyph("Tester"));
+        }
+        return out;
+    }
+
+    private static MutableComponent badgeGlyph(String key) {
+        Character glyph = IconGlyphs.get(key);
+        if (glyph == null) {
+            return Component.empty();
+        }
+        // White so the glyph keeps the PNG's real colors.
+        return Component.literal(String.valueOf(glyph.charValue()))
+                .setStyle(Style.EMPTY.withFont(new FontDescription.Resource(IconGlyphs.FONT)).withColor(TextColor.fromRgb(0xFFFFFF)));
+    }
+
+    /** Tier text style: tier color, in the bundled Outfit Bold font unless turned off in settings. */
+    private static Style tierStyle(String tier) {
+        Style style = Style.EMPTY.withColor(TierColors.forCode(tier));
+        return GTLTaggerConfig.get().customFont ? style.withFont(new FontDescription.Resource(IconGlyphs.FONT_TEXT)) : style;
     }
 }

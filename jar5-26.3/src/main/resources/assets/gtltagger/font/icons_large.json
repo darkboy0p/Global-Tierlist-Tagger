@@ -80,6 +80,24 @@
       "chars": [
         "\ue008"
       ]
+    },
+    {
+      "type": "bitmap",
+      "file": "gtltagger:icon/booster.png",
+      "height": 20,
+      "ascent": 17,
+      "chars": [
+        "\ue009"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "gtltagger:icon/tester.png",
+      "height": 20,
+      "ascent": 17,
+      "chars": [
+        "\ue00a"
+      ]
     }
   ]
 }
