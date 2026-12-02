@@ -88,7 +88,48 @@ public final class TrackingGlue {
 
     private static TickObserver.Snap snap(net.minecraft.world.entity.player.Player p, Minecraft mc) {
         return new TickObserver.Snap(p.getUUID().toString(), p.getName().getString(),
-                p.getHealth() <= 0.0F || p.isDeadOrDying(), p.hurtTime, p.swinging, p == mc.player ? 0.0 : mc.player.distanceTo(p));
+                p.getHealth() <= 0.0F || p.isDeadOrDying(), p.hurtTime, isSwinging(p), p == mc.player ? 0.0 : mc.player.distanceTo(p));
+    }
+
+    // Field/method names for "is mid arm-swing" differ between 26.x builds, so look them up by name at runtime
+    // instead of at compile time (a missing name only disables hit attribution, it can never break the build or game).
+    private static volatile java.lang.reflect.Field swingField;
+    private static volatile java.lang.reflect.Method swingMethod;
+    private static volatile boolean swingResolved;
+
+    private static boolean isSwinging(Object p) {
+        try {
+            if (!swingResolved) {
+                for (String n : new String[]{"swinging", "handSwinging"}) {
+                    try {
+                        java.lang.reflect.Field f = net.minecraft.world.entity.LivingEntity.class.getField(n);
+                        if (f.getType() == boolean.class) {
+                            swingField = f;
+                            break;
+                        }
+                    } catch (Throwable ignored) {
+                        // try next name
+                    }
+                }
+                if (swingField == null) {
+                    try {
+                        swingMethod = net.minecraft.world.entity.LivingEntity.class.getMethod("getAttackAnim", float.class);
+                    } catch (Throwable ignored) {
+                        // no swing information available
+                    }
+                }
+                swingResolved = true;
+            }
+            if (swingField != null) {
+                return swingField.getBoolean(p);
+            }
+            if (swingMethod != null) {
+                return ((Float) swingMethod.invoke(p, 0.0F)) > 0.0F;
+            }
+        } catch (Throwable ignored) {
+            // fall through
+        }
+        return false;
     }
 
     /** Structured death message (translation key + args). Only deaths involving the local player are used. */
