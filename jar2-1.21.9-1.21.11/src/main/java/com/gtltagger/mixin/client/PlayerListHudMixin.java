@@ -12,6 +12,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import com.gtltagger.client.IconGlyphs;
 import com.gtltagger.config.GTLTaggerConfig;
+import com.gtltagger.data.Roster;
 import com.gtltagger.tag.TierColors;
 import com.gtltagger.tag.TierResolver;
 import com.gtltagger.tag.TierText;
@@ -39,7 +40,8 @@ public abstract class PlayerListHudMixin {
         GTLTaggerConfig config = GTLTaggerConfig.get();
         boolean leftInTab = config.leftSurface.tab;
         boolean rightInTab = config.rightSurface.tab;
-        if (!leftInTab && !rightInTab) {
+        boolean badgesInTab = config.badgeSurface.tab;
+        if (!leftInTab && !rightInTab && !badgesInTab) {
             return;
         }
 
@@ -48,9 +50,10 @@ public abstract class PlayerListHudMixin {
             return;
         }
 
-        MutableText leftIcon = leftInTab ? buildIconText(TierResolver.resolveLeft(ign, config)) : null;
-        MutableText rightIcon = rightInTab ? buildIconText(TierResolver.resolveRight(ign, config)) : null;
-        if (leftIcon == null && rightIcon == null) {
+        MutableText leftIcon = leftInTab ? buildIconText(TierResolver.resolveLeft(ign, cir.getReturnValue().getString(), config)) : null;
+        MutableText rightIcon = rightInTab ? buildIconText(TierResolver.resolveRight(ign, cir.getReturnValue().getString(), config)) : null;
+        MutableText badges = badgesInTab ? buildBadges(ign, config) : null;
+        if (leftIcon == null && rightIcon == null && badges == null) {
             return; // never tested in either slot - spec: do not invent a tier
         }
 
@@ -59,6 +62,9 @@ public abstract class PlayerListHudMixin {
             result.append(leftIcon).append(Text.literal(" "));
         }
         result.append(cir.getReturnValue());
+        if (badges != null) {
+            result.append(Text.literal(" ")).append(badges);
+        }
         if (rightIcon != null) {
             result.append(Text.literal(" ")).append(rightIcon);
         }
@@ -79,7 +85,43 @@ public abstract class PlayerListHudMixin {
                     .setStyle(Style.EMPTY.withFont(new net.minecraft.text.StyleSpriteSource.Font(IconGlyphs.FONT)).withColor(TextColor.fromRgb(0xFFFFFF))));
             result.append(Text.literal(" "));
         }
-        result.append(Text.literal(TierText.shortForm(tier)).setStyle(Style.EMPTY.withColor(TierColors.forCode(tier))));
+        result.append(Text.literal(TierText.shortForm(tier)).setStyle(tierStyle(tier)));
         return result;
+    }
+
+    /** Booster gem / tester shield icons shown after the name (own toggles + surface in settings), or null if neither applies. */
+    private static MutableText buildBadges(String ign, GTLTaggerConfig config) {
+        boolean booster = config.showBoosterBadge && Roster.isBooster(ign);
+        boolean tester = config.showTesterBadge && Roster.isTester(ign);
+        if (!booster && !tester) {
+            return null;
+        }
+        MutableText out = Text.empty();
+        if (booster) {
+            out.append(badgeGlyph("Booster"));
+        }
+        if (tester) {
+            if (booster) {
+                out.append(Text.literal(" "));
+            }
+            out.append(badgeGlyph("Tester"));
+        }
+        return out;
+    }
+
+    private static MutableText badgeGlyph(String key) {
+        Character glyph = IconGlyphs.get(key);
+        if (glyph == null) {
+            return Text.empty();
+        }
+        // White so the glyph keeps the PNG's real colors.
+        return Text.literal(String.valueOf(glyph.charValue()))
+                .setStyle(Style.EMPTY.withFont(new net.minecraft.text.StyleSpriteSource.Font(IconGlyphs.FONT)).withColor(TextColor.fromRgb(0xFFFFFF)));
+    }
+
+    /** Tier text style: tier color, in the bundled Outfit Bold font unless turned off in settings. */
+    private static Style tierStyle(String tier) {
+        Style style = Style.EMPTY.withColor(TierColors.forCode(tier));
+        return GTLTaggerConfig.get().customFont ? style.withFont(new net.minecraft.text.StyleSpriteSource.Font(IconGlyphs.FONT_TEXT)) : style;
     }
 }

@@ -14,6 +14,7 @@ import net.minecraft.util.Identifier;
 import org.lwjgl.glfw.GLFW;
 import com.gtltagger.GTLTaggerMod;
 import com.gtltagger.client.gui.GTLTaggerSettingsScreen;
+import com.gtltagger.client.tracking.TrackingGlue;
 import com.gtltagger.client.gui.PlayerSearchScreen;
 import com.gtltagger.client.hud.GTLTaggerHud;
 import com.gtltagger.config.GTLTaggerConfig;
@@ -21,40 +22,22 @@ import com.gtltagger.data.TierDatabase;
 import com.gtltagger.data.TierEntry;
 import com.gtltagger.detect.KitDetector;
 import com.gtltagger.gamemode.Gamemodes;
-import com.gtltagger.tag.TierTagGenerator;
 
 import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Client entrypoint. GTLTagger is a client-only mod, so all logic
- * (config, HUD, keybinds, commands) is wired up here.
+ * Client entrypoint. GTLTagger is a client-only mod, so config, HUD,
+ * keybinds and commands are all wired up here.
  *
- * Design note / assumption: the spec doesn't name an explicit keybind
- * for "generate my tag", only for switching gamemode. This mod treats
- * the TierTag as being about the LOCAL player's own tier (the thing
- * you paste in chat when someone asks "what's your tier?"), generated
- * for whichever gamemode is currently active (detected kit, falling
- * back to gamemode1). It's available two ways: an optional "Copy My
- * TierTag" keybind (unbound by default — bind it in Controls if you
- * want one) and the "/gtltagger tag" command. The TAB display is the
- * separate, already-fully-specified feature that shows OTHER players'
- * tested tiers next to their name.
- *
- * Left and right now each cycle their own gamemode independently
- * (cycleLeftGamemodeKey / cycleRightGamemodeKey) - which surface(s)
- * each side shows on is a settings-screen choice (DisplaySurface),
- * not a keybind, since a 4-state cycle per side would need its own
- * pair of keys anyway. H, previously "switch gamemode", now opens the
- * player-search screen instead (see PlayerSearchScreen) - that's a
- * more frequent action than gamemode switching for most sessions.
+ * Left and right each cycle their own gamemode (cycleLeft/RightGamemodeKey);
+ * H opens the player-search screen. Commands: /gtltagger [settings|reload|status|detect|tracking].
  */
 public class GTLTaggerClient implements ClientModInitializer {
 
     private static KeyBinding cycleLeftGamemodeKey;
     private static KeyBinding cycleRightGamemodeKey;
     private static KeyBinding openPlayerSearchKey;
-    private static KeyBinding copyTagKey;
     private static KeyBinding openSettingsKey;
 
     @Override
@@ -66,6 +49,7 @@ public class GTLTaggerClient implements ClientModInitializer {
         registerTickHandler(config);
         registerHud();
         registerCommands();
+        TrackingGlue.register();
     }
 
     /** Key category (1.21.9+ uses a Category object instead of a translation-key string). */
@@ -90,7 +74,6 @@ public class GTLTaggerClient implements ClientModInitializer {
         cycleLeftGamemodeKey = register("key.gtltagger.cycle_left_gamemode", GLFW.GLFW_KEY_G);
         cycleRightGamemodeKey = register("key.gtltagger.cycle_right_gamemode", GLFW.GLFW_KEY_K);
         openPlayerSearchKey = register("key.gtltagger.open_player_search", GLFW.GLFW_KEY_H);
-        copyTagKey = register("key.gtltagger.copy_tag", GLFW.GLFW_KEY_UNKNOWN);
         openSettingsKey = register("key.gtltagger.open_settings", GLFW.GLFW_KEY_UNKNOWN);
     }
 
@@ -112,10 +95,6 @@ public class GTLTaggerClient implements ClientModInitializer {
                 if (client.currentScreen == null) {
                     client.setScreen(new PlayerSearchScreen(null));
                 }
-            }
-
-            while (copyTagKey.wasPressed()) {
-                copyMyTagToClipboard(client, config);
             }
 
             while (openSettingsKey.wasPressed()) {
@@ -148,6 +127,18 @@ public class GTLTaggerClient implements ClientModInitializer {
                                     new GTLTaggerSettingsScreen(null, GTLTaggerConfig.get()));
                             return 1;
                         }))
+                        .then(ClientCommandManager.literal("status").executes(ctx -> {
+                            feedback(MinecraftClient.getInstance(), TierDatabase.statusLine());
+                            return 1;
+                        }))
+                        .then(ClientCommandManager.literal("detect").executes(ctx -> {
+                            String kit = KitDetector.detect();
+                            feedback(MinecraftClient.getInstance(), kit == null
+                                    ? "No kit detected on this server (using " + GTLTaggerConfig.get().gamemode1 + ")"
+                                    : "Detected kit: " + kit);
+                            return 1;
+                        }))
+                        .then(TrackingGlue.command())
                         .then(ClientCommandManager.literal("reload").executes(ctx -> {
                             feedback(MinecraftClient.getInstance(), "Refreshing tier data from GlobalTierlist...");
                             TierDatabase.reload(success -> MinecraftClient.getInstance().execute(() ->
@@ -156,29 +147,9 @@ public class GTLTaggerClient implements ClientModInitializer {
                                             : "Refresh failed, see log (kept previous data)")));
                             return 1;
                         }))
-                        .then(ClientCommandManager.literal("tag").executes(ctx -> {
-                            copyMyTagToClipboard(MinecraftClient.getInstance(), GTLTaggerConfig.get());
-                            return 1;
-                        }))
         ));
     }
 
-    private void copyMyTagToClipboard(MinecraftClient client, GTLTaggerConfig config) {
-        if (client.player == null) return;
-
-        String ign = client.player.getName().getString();
-        String gamemode = config.automaticDetectionEnabled ? KitDetector.detect() : null;
-        if (gamemode == null) {
-            gamemode = config.gamemode1;
-        }
-
-        TierEntry entry = TierDatabase.get(ign, gamemode);
-        String tag = TierTagGenerator.generate(ign, gamemode, entry != null ? entry.tier : null,
-                config.leftSurface.enabled(), config.rightSurface.enabled());
-
-        client.keyboard.setClipboard(tag);
-        feedback(client, "Copied: " + tag);
-    }
 
     private void feedback(MinecraftClient client, String message) {
         if (client.player != null) {

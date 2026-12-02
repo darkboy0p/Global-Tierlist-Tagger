@@ -81,8 +81,8 @@ public class HudPositionScreen extends Screen {
 
     private boolean isInsideHud(double mouseX, double mouseY) {
         // Generous fixed hit box around the HUD's anchor point — good enough for a drag handle.
-        int width = 120;
-        int height = 60;
+        int width = 170;
+        int height = 110;
         return mouseX >= config.hudX && mouseX <= config.hudX + width
                 && mouseY >= config.hudY && mouseY <= config.hudY + height;
     }

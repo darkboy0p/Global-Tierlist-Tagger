@@ -13,6 +13,8 @@ import com.gtltagger.data.TierDatabase;
 import com.gtltagger.data.TierEntry;
 import com.gtltagger.gamemode.Gamemodes;
 import com.gtltagger.tag.TierColors;
+import com.gtltagger.data.Roster;
+import com.gtltagger.tag.TierResolver;
 import com.gtltagger.tag.TierText;
 
 import java.util.ArrayList;
@@ -139,14 +141,16 @@ public class PlayerSearchScreen extends Screen {
         scrollRows = 0;
         Map<String, TierEntry> found = TierDatabase.getAll(ign);
         Map<String, TierEntry> ordered = new LinkedHashMap<>();
-        // Stable order: core kits first, then discovered ones (Gamemodes.all()).
+        // Best tier first (HT1 -> LT5); unranked kits last, core kits in cycle order on ties.
+        for (TierResolver.Resolution r : TierResolver.sortedRanked(found)) {
+            ordered.put(r.gamemode(), r.entry());
+        }
         for (String mode : Gamemodes.all()) {
             TierEntry e = found.get(mode);
             if (e != null) {
-                ordered.put(mode, e);
+                ordered.putIfAbsent(mode, e);
             }
         }
-        // Safety net: anything not in the registry yet.
         for (Map.Entry<String, TierEntry> e : found.entrySet()) {
             ordered.putIfAbsent(e.getKey(), e.getValue());
         }
@@ -295,7 +299,7 @@ public class PlayerSearchScreen extends Screen {
         }
 
         drawContext.drawCenteredTextWithShadow(this.textRenderer,
-                searchedIgn + " - " + results.size() + " gamemode" + (results.size() == 1 ? "" : "s"),
+                searchedIgn + " - " + results.size() + " gamemode" + (results.size() == 1 ? "" : "s") + Roster.badgeSuffix(searchedIgn),
                 centerX, y, 0xFFFFFF);
 
         clampScroll();
@@ -312,7 +316,7 @@ public class PlayerSearchScreen extends Screen {
             HudIconRenderer.drawIcon(drawContext, this.textRenderer, gamemode, rowX, rowY, false);
 
             String line = gamemode + ": " + TierText.shortForm(entry.tier)
-                    + (entry.peak != null ? "  (Peak: " + TierText.shortForm(entry.peak) + ")" : "");
+                    + (entry.peak != null && TierText.isRanked(entry.peak) ? "  (Peak: " + TierText.shortForm(entry.peak) + ")" : "");
             int color = TierColors.rgbForTierNumber(TierText.tierNumber(entry.tier));
             drawContext.drawText(this.textRenderer, line, rowX + ICON_SIZE + 4, rowY + 2, color, true);
             rowY += ROW_HEIGHT;

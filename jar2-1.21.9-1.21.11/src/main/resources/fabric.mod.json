@@ -3,7 +3,7 @@
   "id": "gtltagger",
   "version": "${version}",
   "name": "GTLTagger",
-  "description": "Shows Global Tierlist (GTL) ranking website tiers in your TAB list, above player nametags, and on a customizable HUD. Supports every Global Tierlist gamemode, with player search (live suggestions), automatic kit detection, and a TierTag generator.",
+  "description": "Shows Global Tierlist (GTL) ranking website tiers in your TAB list, above player nametags, and on a customizable HUD. Supports every Global Tierlist gamemode, with player search (live suggestions), keyword-based automatic kit detection, best-tier fallback and Unranked tags.",
   "authors": [
     "darkboyop"
   ],
