@@ -30,20 +30,44 @@ on-screen HUD. No more alt-tabbing to the tier list website mid-fight.
   gamemode without leaving the game: live name suggestions with
   autocomplete (↑/↓ to pick, Tab to complete, Enter to search), results that
   update as you type, and a scrollable list for players with many modes.
-- 🤖 **Automatic kit detection** — reads your server's scoreboard/TAB
-  header-footer to figure out which kit you're currently playing, so the
-  right tier shows automatically.
+- 🤖 **Automatic kit detection** — reads your server's scoreboard title and
+  TAB header/footer to figure out which kit you're playing, using a large
+  keyword list per gamemode (e.g. NethPot also matches "neth pot",
+  "netherite pot", "npot", "nethop" …; Pot matches "diapot", "diamond pot";
+  Crystal matches "cpvp", "crystal pvp"; plus Bow, Vanilla, Sumo, Cart and
+  other modes the tier list adds). Longest keyword wins, spelling/colour
+  codes/punctuation don't matter, and it never matches inside other words.
+  `/gtltagger detect` tells you what it currently sees.
+- 🏷️ **Tags that actually show up** — if a player isn't ranked in your chosen
+  kit, the mod now falls back to their *best* tier in any kit instead of
+  hiding the tag. Players who are on the list but have no tier ("verified"
+  only) show as **Unranked**. Works with Bedrock names (`.Name`), nicked
+  names, and servers whose TAB list uses custom display names
+  (`[VIP] Name`). Each of these has a toggle in settings.
+- 💎 **Booster badge & 🛡️ Tester badge** — a pink gem after the name of server
+  boosters and a blue shield after certified testers, in the TAB list, over
+  heads, on the HUD and in player search. Boosters come from `/api/boosters`
+  (plus the `is_booster` flag on `/api/players`), testers from `/api/testers`
+  — separate endpoints, refreshed every 10 minutes, cached in
+  `config/gtltagger-roster.json`. Each badge has its own toggle and a
+  "Badges" setting for where it shows (Tab / Tag / both / off).
+- 🔤 **Custom tag font** — tier text uses the bundled **Outfit Bold** font
+  (turn it off with "Custom Font" in settings). Size/shift can be tuned in
+  `assets/gtltagger/font/text.json`. Outfit is © The Outfit Project Authors,
+  SIL Open Font License 1.1 (see `font/Outfit-OFL.txt`).
+- 🧩 **Server-style kit names** — `modern_nethpot`, `modern_neth`,
+  `modern_pot`, `classic_crystal`, `legacy_sword` … (prefixes modern /
+  classic / legacy / new / old / ranked) are detected too.
+- 📈 **Tracking (opt-in, off by default)** — statistics about your own fights (kills, deaths, fights, opponents,
+  per-gamemode and per-tier results) uploaded to GlobalTierlist for premium and offline/cracked players using server-provided UUIDs; no player-side account verification is required.
+  Never changes official tiers. See [TRACKING.md](TRACKING.md) for exactly what is collected, its limits and the
+  `/gtltagger tracking ...` commands.
+- 💾 **Offline cache** — the last tier download is saved to
+  `config/gtltagger-cache.json`, so tags appear instantly on launch and keep
+  working if the API is down. `/gtltagger status` shows data age and size.
 - 🎯 **Independent Left/Right slots** — track two different kits at once
   (e.g. your current kit on the left, always-visible Crystal on the right),
   each with its own TAB / Nametag / Both / Off toggle.
-- 📋 **TierTag generator** — instantly copy a `[:icon:TIER]IGN[:icon:TIER]`
-  tag for your own current tier to your clipboard, for pasting in chat.
-- ⚙️ **Fully configurable in-game** — every setting lives in its own
-  settings screen (`/gtltagger` or a bindable keybind), no config file
-  editing required.
-- 🔄 **Always up to date** — tier data refreshes automatically every 5
-  minutes in the background, plus an instant `/gtltagger reload`.
-
 ## ⌨️ Default keybinds
 
 | Key | Action |
@@ -54,13 +78,15 @@ on-screen HUD. No more alt-tabbing to the tier list website mid-fight.
 
 All keybinds are rebindable in-game, either from GTL Tiertagger's own
 Settings screen or from vanilla's Controls & Keybinds menu under "GTLTagger".
-Two extra actions ("Copy My TierTag" and "Open Settings") exist as keybinds
-too but ship unbound — set them yourself if you want them.
+An extra "Open Settings" keybind exists too but ships unbound — set it
+yourself if you want it.
 
 ## 💬 Commands
 
 - `/gtltagger` or `/gtltagger settings` — open the settings menu
-- `/gtltagger tag` — copy your current TierTag to the clipboard
+- `/gtltagger status` — how many players are loaded and how fresh the data is
+- `/gtltagger detect` — which kit the mod currently detects on this server
+- `/gtltagger tracking [status|info|on|off|clear|export|delete]` — opt-in fight tracking (see TRACKING.md)
 - `/gtltagger reload` — force-refresh tier data from Global Tierlist
 
 ## 🧩 Which jar do I need?
