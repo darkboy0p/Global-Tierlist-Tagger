@@ -229,6 +229,12 @@ public final class TrackingService {
 
     /** Called every client tick with snapshots of the local player and nearby players. Cheap and exception-safe. */
     public void onTick(TickObserver.Snap self, List<TickObserver.Snap> others, long now) {
+        if (initialized && cfg != null && platform != null && !cfg.trackingNoticeShown) {
+            cfg.trackingNoticeShown = true;
+            cfg.save();
+            platform.say("GTLTagger gameplay tracking is ON by default. It records your fights and player statistics for GlobalTierlist.");
+            platform.say("You can turn it off any time with /gtltagger tracking off. Run /gtltagger tracking info for full details.");
+        }
         if (!active() || observer == null) {
             return;
         }
@@ -261,7 +267,7 @@ public final class TrackingService {
             onJoin(self, System.currentTimeMillis());
         }
         schedule(1_000);
-        return List.of("Tracking is now ON. Only your own fights are recorded. Check it any time with /gtltagger tracking status.");
+        return List.of("Tracking is now ON. Only your own fights are recorded. Turn it off any time with /gtltagger tracking off.");
     }
 
     public synchronized List<String> disable() {

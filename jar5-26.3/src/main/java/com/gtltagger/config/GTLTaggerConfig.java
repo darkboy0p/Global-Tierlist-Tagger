@@ -65,10 +65,12 @@ public class GTLTaggerConfig {
     public boolean customFont = true;
 
     // --- Tracking (OPT-IN statistics about your own fights; see TRACKING.md). OFF by default. ---
-    /** Master switch. Nothing is recorded or uploaded unless this is true AND consent was acknowledged. */
-    public boolean trackingEnabled = false;
-    /** Policy version the player explicitly acknowledged via "/gtltagger tracking on confirm" (0 = never). */
-    public int trackingConsentVersion = 0;
+    /** Master switch. Enabled by default on a fresh install; users can disable it with /gtltagger tracking off. */
+    public boolean trackingEnabled = true;
+    /** Current disclosure policy accepted by the default-on installation. */
+    public int trackingConsentVersion = 1;
+    /** Whether the first-launch tracking notice has been shown in-game. */
+    public boolean trackingNoticeShown = false;
     /** Override for the tracking API base URL (empty = the GlobalTierlist API). */
     public String trackingApiUrl = "";
 

@@ -144,7 +144,7 @@ public final class TrackingGlue {
 
         @Override
         public void say(String line) {
-            say(Minecraft.getInstance(), line);
+            TrackingGlue.say(Minecraft.getInstance(), line);
         }
     }
 
@@ -218,12 +218,7 @@ public final class TrackingGlue {
                 .executes(ctx -> lines(s.statusLines()))
                 .then(ClientCommands.literal("status").executes(ctx -> lines(s.statusLines())))
                 .then(ClientCommands.literal("info").executes(ctx -> lines(Disclosure.lines())))
-                .then(ClientCommands.literal("on")
-                        .executes(ctx -> {
-                            lines(Disclosure.lines());
-                            return lines(List.of("To opt in, run: /gtltagger tracking on confirm"));
-                        })
-                        .then(ClientCommands.literal("confirm").executes(ctx -> lines(s.enableConfirmed()))))
+                .then(ClientCommands.literal("on").executes(ctx -> lines(s.enableConfirmed())))
                 .then(ClientCommands.literal("off").executes(ctx -> lines(s.disable())))
                 .then(ClientCommands.literal("clear").executes(ctx -> lines(s.clearQueue())))
                 .then(ClientCommands.literal("export").executes(ctx -> lines(s.export())))
